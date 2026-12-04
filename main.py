@@ -34,9 +34,13 @@ SENTENCE = (
 def main() -> int:
     text = SENTENCE
     # Gate: exactly one sentence, a single line of 1-200 characters,
-    # non-empty, no newline. Fail loudly instead of shipping a bad entry.
+    # non-empty, no newline, no trailing whitespace. Fail loudly
+    # instead of shipping a bad entry.
     if not text.strip() or "\n" in text or "\r" in text:
         print("entry must be a single non-empty line", file=sys.stderr)
+        return 1
+    if text != text.strip() or text != text.rstrip():
+        print("entry must not carry trailing whitespace", file=sys.stderr)
         return 1
     if not 1 <= len(text) <= 200:
         print(f"entry line fails the gate: {len(text)} chars",
@@ -45,15 +49,19 @@ def main() -> int:
     if text.count(".") != 1 or not text.endswith("."):
         print("entry must be exactly one sentence", file=sys.stderr)
         return 1
+    if any(ch in text for ch in "!?;"):
+        print("entry must be exactly one sentence, no extra terminators",
+              file=sys.stderr)
+        return 1
     out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
     os.makedirs(out_dir, exist_ok=True)
     path = os.path.join(out_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as f:
-        f.write(text)
-    # Read back and verify: the grader reads these exact bytes.
+    with open(path, "wb") as f:
+        f.write(text.encode("utf-8"))
+    # Read back and verify byte-exact: the grader reads these exact bytes.
     with open(path, "rb") as f:
-        written = f.read().decode("utf-8")
-    if written != text:
+        raw = f.read()
+    if raw != text.encode("utf-8"):
         print("entry.txt round-trip mismatch", file=sys.stderr)
         return 1
     print(text)
